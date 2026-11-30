@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Console — PureDairy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/shared/api.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="bg-amber-700 text-white px-6 py-4 flex justify-between items-center">
+    <div>
+      <h1 class="text-xl font-bold">PureDairy — Admin & Operations Console</h1>
+      <p class="text-xs text-amber-100" id="userBadge">Not signed in</p>
+    </div>
+    <a href="/" class="text-xs bg-amber-800 px-3 py-1.5 rounded hover:bg-amber-900">← All Portals</a>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-6 space-y-6">
+    <section class="bg-white p-5 rounded-xl border border-slate-200 flex flex-wrap gap-3 items-center">
+      <input id="mobile" value="9000000003" class="border rounded px-3 py-1.5 text-sm" />
+      <input id="otp" value="1234" class="border rounded px-3 py-1.5 text-sm w-24" />
+      <button onclick="adminLogin()" class="bg-amber-600 text-white px-4 py-1.5 rounded text-sm">Admin Sign In</button>
+      <button onclick="loadAdminData()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-sm">Refresh Dashboard</button>
+      <span id="authMsg" class="text-xs text-slate-500"></span>
+    </section>
+
+    <section id="kpiGrid" class="grid grid-cols-2 md:grid-cols-4 gap-4"></section>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <section class="bg-white p-5 rounded-xl border border-slate-200">
+        <h2 class="font-semibold mb-3">Orders & Route Assignment</h2>
+        <div class="flex gap-2 mb-3">
+          <input id="routeCode" value="RT-BLR-01" class="border rounded px-2 py-1 text-xs flex-1" placeholder="Route Code" />
+          <input id="orderIds" value="" class="border rounded px-2 py-1 text-xs flex-1" placeholder="Order IDs (e.g. 1,2)" />
+          <button onclick="assignRoute()" class="bg-amber-600 text-white px-3 py-1 rounded text-xs">Assign Rider #4</button>
+        </div>
+        <div id="ordersList" class="space-y-2 text-xs max-h-64 overflow-auto"></div>
+      </section>
+
+      <section class="bg-white p-5 rounded-xl border border-slate-200">
+        <h2 class="font-semibold mb-3">FEFO Inventory Batches & Cold Chain</h2>
+        <div id="batchesList" class="space-y-2 text-xs max-h-64 overflow-auto"></div>
+      </section>
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <section class="bg-white p-5 rounded-xl border border-slate-200">
+        <h2 class="font-semibold mb-3">B2B Businesses & KYC</h2>
+        <div id="bizList" class="space-y-2 text-xs"></div>
+      </section>
+      <section class="bg-white p-5 rounded-xl border border-slate-200">
+        <h2 class="font-semibold mb-3">Recent Audit Logs</h2>
+        <div id="auditList" class="space-y-1.5 text-xs max-h-64 overflow-auto"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/admin/ui/app.js"></script>
+</body>
+</html>

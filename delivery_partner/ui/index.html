@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Partner App — PureDairy</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/shared/api.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+  <header class="bg-emerald-700 text-white px-6 py-4 flex justify-between items-center">
+    <div>
+      <h1 class="text-xl font-bold">PureDairy — Delivery Partner App</h1>
+      <p class="text-xs text-emerald-100" id="userBadge">Not signed in</p>
+    </div>
+    <a href="/" class="text-xs bg-emerald-800 px-3 py-1.5 rounded hover:bg-emerald-900">← All Portals</a>
+  </header>
+
+  <main class="max-w-5xl mx-auto p-6 space-y-6">
+    <section class="bg-white p-5 rounded-xl border border-slate-200 flex flex-wrap gap-3 items-center">
+      <input id="mobile" value="9000000004" class="border rounded px-3 py-1.5 text-sm" />
+      <input id="otp" value="1234" class="border rounded px-3 py-1.5 text-sm w-24" />
+      <button onclick="riderLogin()" class="bg-emerald-600 text-white px-4 py-1.5 rounded text-sm">Rider Sign In</button>
+      <button onclick="loadRoutes()" class="bg-slate-800 text-white px-4 py-1.5 rounded text-sm">Refresh Routes</button>
+      <span id="authMsg" class="text-xs text-slate-500"></span>
+    </section>
+
+    <section id="routesList" class="space-y-4"></section>
+  </main>
+
+  <script src="/delivery_partner/ui/app.js"></script>
+</body>
+</html>
