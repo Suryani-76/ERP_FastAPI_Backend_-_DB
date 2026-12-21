@@ -11,6 +11,8 @@ class Settings:
     SUBSCRIPTION_CUTOFF_HOUR: int = 22
     MIN_B2C_ORDER_AMOUNT: float = 50.0
     COLD_CHAIN_MAX_TEMP_C: float = 6.0
+    B2B_APPROVAL_THRESHOLD: float = 10000.0
+    RAZORPAY_WEBHOOK_SECRET: str = os.getenv("RAZORPAY_WEBHOOK_SECRET", "dev-razorpay-webhook-secret")
 
 
 settings = Settings()

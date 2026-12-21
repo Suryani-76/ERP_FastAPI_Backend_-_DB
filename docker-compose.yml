@@ -10,16 +10,23 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d puredairy"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
 
   api:
     build: .
+    restart: unless-stopped
     ports:
       - "8001:8001"
     environment:
       DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/puredairy
       SECRET_KEY: dev-secret-change-in-prod
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
 
 volumes:
   pgdata:

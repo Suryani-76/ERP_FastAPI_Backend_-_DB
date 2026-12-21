@@ -1,5 +1,6 @@
 """Shared domain control services: serviceability, FEFO batch allocation, pricing & order lifecycle."""
 
+import json
 import secrets
 from datetime import date, datetime, timezone
 from typing import Optional
@@ -9,13 +10,17 @@ from sqlalchemy.orm import Session
 
 from db.models import (
     BatchLot,
+    CustomerProfile,
     DeliveryZone,
+    IdempotencyRecord,
     Order,
     OrderStatusHistory,
+    OutboxEvent,
     PriceList,
     PriceRule,
     Product,
     ProductVariant,
+    WalletTransaction,
 )
 
 
@@ -145,3 +150,95 @@ def get_variant_or_404(db: Session, variant_id: int) -> tuple[ProductVariant, Pr
     if not product or product.status != "active":
         raise HTTPException(status_code=404, detail=f"Product for variant {variant_id} is not active")
     return variant, product
+
+
+def record_outbox_event(
+    db: Session,
+    event_type: str,
+    aggregate_type: str,
+    aggregate_id: str | int,
+    payload: dict,
+) -> OutboxEvent:
+    """Persist an outbox event inside the active DB transaction."""
+    ev = OutboxEvent(
+        event_type=event_type,
+        aggregate_type=aggregate_type,
+        aggregate_id=str(aggregate_id),
+        payload_json=json.dumps(payload, default=str),
+        status="pending",
+    )
+    db.add(ev)
+    return ev
+
+
+def get_idempotent_response(db: Session, idempotency_key: Optional[str], scope: str) -> Optional[dict]:
+    """Return cached JSON response if this Idempotency-Key was already processed."""
+    if not idempotency_key:
+        return None
+    rec = (
+        db.query(IdempotencyRecord)
+        .filter(IdempotencyRecord.idempotency_key == f"{scope}:{idempotency_key}")
+        .first()
+    )
+    if rec:
+        return json.loads(rec.response_json)
+    return None
+
+
+def save_idempotent_response(db: Session, idempotency_key: Optional[str], scope: str, response_data: dict) -> None:
+    """Save response for an Idempotency-Key inside the active transaction."""
+    if not idempotency_key:
+        return
+    db.add(
+        IdempotencyRecord(
+            idempotency_key=f"{scope}:{idempotency_key}",
+            scope=scope,
+            response_json=json.dumps(response_data, default=str),
+        )
+    )
+
+
+def apply_wallet_transaction(
+    db: Session,
+    *,
+    user_id: int,
+    tx_type: str,
+    amount: float,
+    reference: str,
+    idempotency_key: str,
+) -> WalletTransaction:
+    """Append-only wallet ledger mutation with idempotency protection."""
+    existing = (
+        db.query(WalletTransaction)
+        .filter(WalletTransaction.idempotency_key == idempotency_key)
+        .first()
+    )
+    if existing:
+        return existing
+
+    profile = db.query(CustomerProfile).filter(CustomerProfile.user_id == user_id).first()
+    if not profile:
+        profile = CustomerProfile(user_id=user_id, wallet_balance=0.0)
+        db.add(profile)
+        db.flush()
+
+    signed_amount = round(amount, 2)
+    if tx_type == "debit":
+        if profile.wallet_balance < signed_amount:
+            raise HTTPException(status_code=400, detail="Insufficient wallet balance")
+        new_balance = round(profile.wallet_balance - signed_amount, 2)
+    else:
+        new_balance = round(profile.wallet_balance + signed_amount, 2)
+
+    profile.wallet_balance = new_balance
+    tx = WalletTransaction(
+        user_id=user_id,
+        tx_type=tx_type,
+        amount=signed_amount,
+        balance_after=new_balance,
+        reference=reference,
+        idempotency_key=idempotency_key,
+    )
+    db.add(tx)
+    db.flush()
+    return tx

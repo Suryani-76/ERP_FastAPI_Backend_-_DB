@@ -3,17 +3,21 @@
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from admin.router import router as admin_router
+from b2b.flow_router import router as b2b_flow_router
 from b2b.router import router as b2b_router
+from b2c.flow_router import router as b2c_flow_router
+from b2c.flow_router import v1_router as b2c_v1_router
 from b2c.router import router as b2c_router
 from db.database import SessionLocal, init_db
 from db.seed import seed_database
 from delivery_partner.router import router as delivery_router
+from edge.router import router as edge_router
 from shared.config import settings
 
 ROOT_DIR = Path(__file__).resolve().parent
@@ -46,9 +50,29 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount 4 separate persona API routers
+# RFC 7807 application/problem+json error handler (Section 7)
+@app.exception_handler(HTTPException)
+async def problem_json_exception_handler(request: Request, exc: HTTPException):
+    return JSONResponse(
+        status_code=exc.status_code,
+        media_type="application/problem+json",
+        content={
+            "type": f"https://puredairy.local/problems/http-{exc.status_code}",
+            "title": "Request Error",
+            "status": exc.status_code,
+            "detail": exc.detail,
+            "instance": str(request.url.path),
+        },
+    )
+
+
+# Mount 4 separate persona API routers + FastAPI Edge router + B2C FigJam flow routes
+app.include_router(edge_router)
 app.include_router(b2c_router)
+app.include_router(b2c_flow_router)
+app.include_router(b2c_v1_router)
 app.include_router(b2b_router)
+app.include_router(b2b_flow_router)
 app.include_router(admin_router)
 app.include_router(delivery_router)
 

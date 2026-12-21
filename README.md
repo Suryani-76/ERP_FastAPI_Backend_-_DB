@@ -1,8 +1,8 @@
-# ERP_FastAPI_Backend_-_DB — FastAPI Backend & Database Core
+# ERP_FastAPI_Backend_-_DB — PureDairy Platform (v2.0 Core & Edge)
 
 Repository: `https://github.com/Suryani-76/ERP_FastAPI_Backend_-_DB`
 
-A modular **Milk Products B2B & B2C Supply Chain and E-Commerce Platform** built with **FastAPI**, **SQLAlchemy**, **PostgreSQL/SQLite**, and **Tailwind CSS**, organized into **4 separate persona modules** (`b2c/`, `b2b/`, `admin/`, `delivery_partner/`), a **separate `db/` layer**, and a **`shared/`** core.
+A modular **Milk Products B2B & B2C Supply Chain and E-Commerce Platform** built with **FastAPI**, **SQLAlchemy 2.0**, **PostgreSQL 16 / SQLite**, and **Tailwind CSS**, structured with a **framework-free `domain/` package**, a **FastAPI `/edge` API layer**, **4 isolated persona modules** (`b2c/`, `b2b/`, `admin/`, `delivery_partner/`), a **`shared/`** core, and a dedicated **`db/`** layer.
 
 ---
 
@@ -10,64 +10,66 @@ A modular **Milk Products B2B & B2C Supply Chain and E-Commerce Platform** built
 
 ```text
 milk-products-app/
-├── main.py                         # FastAPI entry point mounting all 4 persona routers & UIs
-├── dev.ps1                         # One-command local dev setup, test & server runner
-├── .env.example                    # Environment configuration template
-├── Dockerfile                      # Container image for FastAPI service
-├── docker-compose.yml              # FastAPI + PostgreSQL 16 local dev stack
-├── push-to-github.ps1              # Script to create & push all 5 repos to Suryani-76
-├── requirements.txt
-│
-├── db/                             # Separate Database Layer
-│   ├── database.py                 # SQLAlchemy engine & session factory
-│   ├── models.py                   # 25+ relational tables (Users, Business, Batches, Orders, POD, Ledger)
+├── main.py                         # FastAPI entry point (RFC 7807 problem+json, /edge + 4 persona routers & UIs)
+├── domain/                         # Pure Domain Rules (zero framework imports)
+│   └── rules.py                    # IST cut-off resolver, 30-day subscription preview, pricing/tax calculations
+├── edge/                           # FastAPI Edge API (/edge/*)
+│   └── router.py                   # High-throughput reads, hot-path checkout validate, SSE tracking, Razorpay webhooks
+├── db/                             # Database Layer
+│   ├── database.py                 # SQLAlchemy engine & session factory (PostgreSQL / SQLite)
+│   ├── models.py                   # 29 relational tables (Users, B2B, FEFO Batches, Wallet Ledger, Outbox, Approvals, POD)
 │   ├── schema.sql                  # Standalone PostgreSQL DDL script
-│   └── seed.py                     # Baseline dairy products, batches, zones & 4 demo users
-│
-├── shared/                         # Shared Domain Services & Security
-│   ├── config.py                   # Cut-off hour, min order, OTP expiry, cold-chain max temp
+│   └── seed.py                     # Baseline dairy catalog, FEFO batches, zones & 4 demo personas
+├── shared/                         # Shared Security, Idempotency, Outbox & UI Client
+│   ├── config.py                   # Cut-off hour (IST), min order, cold-chain max temp, B2B approval threshold
 │   ├── security.py                 # OTP auth, HMAC bearer tokens, RBAC, immutable AuditLog
-│   ├── services.py                 # Serviceability check, FEFO batch allocation, contract pricing
+│   ├── services.py                 # Serviceability, FEFO batch allocation, contract pricing, wallet ledger, outbox
 │   ├── index.html                  # Portal Switcher landing page
-│   └── api.js                      # Shared browser API client
-│
-├── b2c/                            # Persona 1: B2C Customer App (see b2c/README.md)
-├── b2b/                            # Persona 2: B2B Buyer Portal (see b2b/README.md)
-├── admin/                          # Persona 3: Admin Console (see admin/README.md)
-├── delivery_partner/               # Persona 4: Delivery Partner App (see delivery_partner/README.md)
-└── tests/
-    └── test_core_flows.py          # End-to-end tests across all 4 personas
+│   └── api.js                      # Shared browser API client with Idempotency-Key & problem+json support
+├── b2c/                            # Persona 1: B2C Customer App (https://github.com/Suryani-76/ERP_B2C)
+├── b2b/                            # Persona 2: B2B Buyer Portal (https://github.com/Suryani-76/ERP_B2B)
+├── admin/                          # Persona 3: Admin Console (https://github.com/Suryani-76/ERP_Admin_Protal)
+├── delivery_partner/               # Persona 4: Delivery Partner App (https://github.com/Suryani-76/ERP_Delivery_Protal)
+├── tests/
+│   └── test_core_flows.py          # End-to-end tests covering all 4 personas + v2.0 Edge, B2C & B2B flows
+├── Dockerfile                      # Python 3.12 container image
+├── docker-compose.yml              # FastAPI + PostgreSQL 16 (with healthcheck)
+├── dev.ps1                         # Local setup, test & server runner
+└── push-to-github.ps1              # Multi-repo publisher for all 5 GitHub repos
 ```
 
 ---
 
-## Core Backend Guarantees
+## Core Architectural Guarantees (v2.0)
 
-1. **No Bypass Control Principle (`shared/services.py`):** Every B2C and B2B order validates PIN serviceability, slot availability, active product status, FEFO non-expired QC-passed batch stock, tax, and payment/credit before confirmation.
-2. **FEFO Cold-Chain Inventory (`db/models.py` + `shared/services.py`):** `allocate_fefo_batch()` selects the earliest-expiring `qc_status="passed"` batch with `expiry_date >= today`. Damaged/leaking returns are quarantined rather than returned to saleable stock.
-3. **Role-Based Access Control (`shared/security.py`):** `require_role("b2c" | "b2b" | "admin" | "delivery")` strictly isolates persona endpoints.
-4. **Immutable Audit & POD (`db/models.py`):** `AuditLog`, `OrderStatusHistory`, and `ProofOfDelivery` provide an append-only operational trail.
+1. **No Bypass Control Pipeline (`/edge/checkout/validate` + `shared/services.py`):** Every order validates PIN serviceability, slot, active SKU, FEFO non-expired QC-passed stock, tax, and payment/credit before confirmation.
+2. **Strict B2C / B2B Isolation:** `b2c/` and `b2b/` share `domain/` and `shared/` but never import each other.
+3. **Append-Only Ledgers & Transactional Outbox (`db/models.py`):** `WalletTransaction`, `OutboxEvent`, `OrderStatusHistory`, `ProofOfDelivery`, and `AuditLog` are append-only; write commands support `Idempotency-Key`.
+4. **RFC 7807 `application/problem+json` Errors (`main.py`):** Standardized error responses across all `/api` and `/edge` endpoints.
+5. **FEFO Cold-Chain Inventory:** `allocate_fefo_batch()` picks the earliest-expiring `qc_status="passed"` batch; damaged/leaking deliveries quarantine batches automatically.
 
 ---
 
-## Local Development
+## Running Locally
 
-### Option 1: PowerShell Dev Script
+### Option 1: Docker Compose (Recommended — FastAPI + PostgreSQL 16)
+```powershell
+docker compose up --build -d
+docker compose exec -T api pytest -v
+```
+
+### Option 2: Local Python Virtual Environment (SQLite)
 ```powershell
 .\dev.ps1 -Port 8001
 ```
 
-### Option 2: Manual Setup
-```powershell
-pip install -r requirements.txt
-pytest -v
-uvicorn main:app --reload --port 8001
-```
+---
 
-### Option 3: Docker Compose (FastAPI + PostgreSQL)
-```powershell
-docker compose up --build
-```
+## URLs & Demo Accounts (OTP: `1234`)
 
 - **Portal Switcher:** `http://localhost:8001`
+- **B2C Customer App:** `http://localhost:8001/b2c/ui/index.html` (`9000000001`)
+- **B2B Buyer Portal:** `http://localhost:8001/b2b/ui/index.html` (`9000000002`)
+- **Admin Console:** `http://localhost:8001/admin/ui/index.html` (`9000000003`)
+- **Delivery Partner App:** `http://localhost:8001/delivery_partner/ui/index.html` (`9000000004`)
 - **Swagger / OpenAPI Docs:** `http://localhost:8001/docs`

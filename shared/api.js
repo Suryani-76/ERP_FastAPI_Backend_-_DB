@@ -20,11 +20,20 @@ window.MilkAPI = {
       return null;
     }
   },
-  async request(path, { method = "GET", body = null, persona = null } = {}) {
+  newIdempotencyKey(prefix = "req") {
+    const rand = (window.crypto && crypto.randomUUID)
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    return `${prefix}-${rand}`;
+  },
+  async request(path, { method = "GET", body = null, persona = null, idempotencyKey = null } = {}) {
     const headers = { "Content-Type": "application/json" };
     if (persona) {
       const token = this.getToken(persona);
       if (token) headers["Authorization"] = `Bearer ${token}`;
+    }
+    if (idempotencyKey) {
+      headers["Idempotency-Key"] = idempotencyKey;
     }
     const res = await fetch(path, {
       method,
@@ -33,7 +42,7 @@ window.MilkAPI = {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      throw new Error(data.detail || `Request failed (${res.status})`);
+      throw new Error(data.detail || data.title || `Request failed (${res.status})`);
     }
     return data;
   },
