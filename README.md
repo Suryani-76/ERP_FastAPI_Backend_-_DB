@@ -15,9 +15,11 @@ milk-products-app/
 │   └── rules.py                    # IST cut-off resolver, 30-day subscription preview, pricing/tax calculations
 ├── edge/                           # FastAPI Edge API (/edge/*)
 │   └── router.py                   # High-throughput reads, hot-path checkout validate, SSE tracking, Razorpay webhooks
-├── db/                             # Database Layer
+├── db/                             # Database Layer (see db/README.md)
+│   ├── README.md                   # DB structure, table creation & per-portal models guide
+│   ├── __init__.py                 # Package exports (Base, engine, get_db, init_db)
 │   ├── database.py                 # SQLAlchemy engine & session factory (PostgreSQL / SQLite)
-│   ├── models.py                   # 29 relational tables (Users, B2B, FEFO Batches, Wallet Ledger, Outbox, Approvals, POD)
+│   ├── models.py                   # 40 relational tables (Users, B2B, FEFO Batches, Wallet Ledger, Outbox, Approvals, POD, Flows)
 │   ├── schema.sql                  # Standalone PostgreSQL DDL script
 │   └── seed.py                     # Baseline dairy catalog, FEFO batches, zones & 4 demo personas
 ├── shared/                         # Shared Security, Idempotency, Outbox & UI Client
